@@ -1,16 +1,18 @@
-export MadNLPEnveloptSubSolver
+module EnveloptMadNLPExt
 
+using Envelopt
 using MadNLP
+using NLPModels
 
 # MadNLP subproblem solver
-mutable struct MadNLPEnveloptSubSolver <: AbstractEnveloptSubSolver
+mutable struct MadNLPEnveloptSubSolver <: Envelopt.AbstractEnveloptSubSolver
   solver::MadNLPSolver
   stats::MadNLP.MadNLPExecutionStats
   name::String
 end
 
 # ... constructor
-function MadNLPEnveloptSubSolver(env_model::EnveloptNLPModel)
+function Envelopt.MadNLPEnveloptSubSolver(env_model::EnveloptNLPModel)
   @debug "initializing MADNLP subproblem solver"
   solver =
     MadNLPSolver(env_model, hessian_approximation = MadNLP.CompactLBFGS, print_level = MadNLP.ERROR)
@@ -73,18 +75,21 @@ function (M::MadNLPEnveloptSubSolver)(
   return M.stats
 end
 
-const status_map = Dict(
+status_map = Dict(
   MadNLP.SOLVE_SUCCEEDED => :first_order,
   MadNLP.SOLVED_TO_ACCEPTABLE_LEVEL => :acceptable,
   MadNLP.INFEASIBLE_PROBLEM_DETECTED => :infeasible,
   MadNLP.MAXIMUM_ITERATIONS_EXCEEDED => :max_iter,
   MadNLP.MAXIMUM_WALLTIME_EXCEEDED => :max_time,
   MadNLP.DIVERGING_ITERATES => :unbounded,
-  MadNLP.INVALID_NUMBER_DETECTED => :exception,
-  MadNLP.ERROR_IN_STEP_COMPUTATION => :small_step,
-  MadNLP.INTERNAL_ERROR => :exception,
-  MadNLP.USER_REQUESTED_STOP => :user,
+  MadNLP.INVALID_NUMBER_DETECTED => :invalid_number,
+  MadNLP.ERROR_IN_STEP_COMPUTATION => :step_error,
+  MadNLP.INTERNAL_ERROR => :internal_error,
+  MadNLP.USER_REQUESTED_STOP => :user_stop,
 )
-get_substat(stats::MadNLP.MadNLPExecutionStats) = get(status_map, stats.status, :unknown)
-failed(stats::MadNLP.MadNLPExecutionStats) = stats.status != MadNLP.SOLVE_SUCCEEDED
-first_order(stats::MadNLP.MadNLPExecutionStats) = stats.status == MadNLP.SOLVE_SUCCEEDED
+
+Envelopt.get_substat(stats::MadNLP.MadNLPExecutionStats) = get(status_map, stats, :unknown)
+Envelopt.failed(stats::MadNLP.MadNLPExecutionStats) = stats.status != MadNLP.SOLVE_SUCCEEDED
+Envelopt.first_order(stats::MadNLP.MadNLPExecutionStats) = stats.status == MadNLP.SOLVE_SUCCEEDED
+
+end
